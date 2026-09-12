@@ -152,11 +152,22 @@ final allCoursesProvider = FutureProvider<List<Course>>((ref) async {
 
 // Enrolled Courses Provider - requires authentication
 final enrolledCoursesProvider = FutureProvider<List<Course>>((ref) async {
+  final authState = ref.watch(authStateProvider);
+  if (authState.value == null) {
+    return <Course>[];
+  }
+
   final repository = ref.watch(courseRepositoryProvider);
   final result = await repository.getEnrolledCourses();
 
   final courses = result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) {
+      // Avoid unhandled exceptions on cold start / expired session races.
+      if (failure.message.toLowerCase().contains('unauthorized')) {
+        return <Course>[];
+      }
+      throw Exception(failure.message);
+    },
     (courses) => courses,
   );
 

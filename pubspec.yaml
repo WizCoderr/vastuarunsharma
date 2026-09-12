@@ -1,6 +1,6 @@
 name: vastuarunsharma
 description: "Vastu Application."
-version: 1.0.5+14
+version: 2.0.0+15
 
 environment:
   sdk: ^3.10.4
