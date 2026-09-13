@@ -7,6 +7,7 @@ import '../../domain/entities/user.dart';
 
 class StorageService {
   static const String _tokenKey = 'auth_token';
+  static const String _refreshTokenKey = 'auth_refresh_token';
   static const String _userKey = 'user_data';
   static const String _onboardingKey = 'has_seen_onboarding';
 
@@ -36,6 +37,27 @@ class StorageService {
     final token = getToken();
     return token != null && token.trim().isNotEmpty;
   }
+
+  // Refresh Token
+  Future<void> saveRefreshToken(String token) async {
+    await _prefs.setString(_refreshTokenKey, token);
+  }
+
+  String? getRefreshToken() {
+    return _prefs.getString(_refreshTokenKey);
+  }
+
+  Future<void> deleteRefreshToken() async {
+    await _prefs.remove(_refreshTokenKey);
+  }
+
+  bool get hasRefreshToken {
+    final token = getRefreshToken();
+    return token != null && token.trim().isNotEmpty;
+  }
+
+  /// Session is present if either access or refresh token exists.
+  bool get hasSession => hasToken || hasRefreshToken;
 
   // User Data
   Future<void> saveUser(UserModel user) async {
@@ -77,6 +99,6 @@ class StorageService {
 
   // Clear all auth related data
   Future<void> clearAuth() async {
-    await Future.wait([deleteToken(), deleteUser()]);
+    await Future.wait([deleteToken(), deleteRefreshToken(), deleteUser()]);
   }
 }

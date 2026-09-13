@@ -1,7 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/route_constants.dart';
+import 'package:vastuarunsharma/core/utils/cloudinary_url.dart';
 import '../../providers/course_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -70,21 +72,26 @@ class CourseDetailsScreen extends ConsumerWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: course.thumbnail.isNotEmpty
-                      ? Image.network(
-                          course.thumbnail,
+                      ? CachedNetworkImage(
+                          imageUrl:
+                              CloudinaryUrl.detailUrl(course.thumbnail) ??
+                              course.thumbnail,
                           height: 200,
                           width: double.infinity,
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              Container(
-                                height: 200,
-                                color: Colors.grey[200],
-                                child: const Icon(
-                                  Icons.image_not_supported,
-                                  size: 50,
-                                  color: Colors.grey,
-                                ),
-                              ),
+                          memCacheWidth:
+                              CloudinaryUrl.memCacheWidth(context, 400),
+                          memCacheHeight:
+                              CloudinaryUrl.memCacheWidth(context, 200),
+                          errorWidget: (context, url, error) => Container(
+                            height: 200,
+                            color: Colors.grey[200],
+                            child: const Icon(
+                              Icons.image_not_supported,
+                              size: 50,
+                              color: Colors.grey,
+                            ),
+                          ),
                         )
                       : Container(
                           height: 200,

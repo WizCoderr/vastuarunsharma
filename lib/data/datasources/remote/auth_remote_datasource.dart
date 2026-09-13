@@ -61,6 +61,26 @@ class AuthRemoteDataSource {
     }
   }
 
+  Future<AuthResponseBlock> refresh(String refreshToken) async {
+    try {
+      final response = await _dio.post(
+        '${ApiEndpoints.baseUrl}${ApiEndpoints.authRefresh}',
+        data: {'refreshToken': refreshToken},
+      );
+
+      if (response.statusCode == 401) {
+        throw AuthException('Unauthorized');
+      }
+
+      return _parseAuthResponse(response.data);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        throw AuthException('Unauthorized');
+      }
+      throw _handleError(e);
+    }
+  }
+
   Future<UserModel> getCurrentUser(String token) async {
     try {
       final response = await _dio.get(
@@ -196,13 +216,18 @@ class AuthRemoteDataSource {
       if (responseData == null) throw Exception("Empty response data");
 
       final token = responseData['token'] as String?;
+      final refreshToken = responseData['refreshToken'] as String?;
       final userMap = responseData['user'];
 
       if (token == null || userMap == null) {
         throw Exception("Invalid response format: missing token or user");
       }
 
-      return AuthResponseBlock(token: token, user: UserModel.fromJson(userMap));
+      return AuthResponseBlock(
+        token: token,
+        refreshToken: refreshToken,
+        user: UserModel.fromJson(userMap),
+      );
     }
     throw Exception("Invalid response format");
   }
@@ -335,7 +360,12 @@ class AuthRemoteDataSource {
 
 class AuthResponseBlock {
   final String token;
+  final String? refreshToken;
   final UserModel user;
 
-  AuthResponseBlock({required this.token, required this.user});
+  AuthResponseBlock({
+    required this.token,
+    this.refreshToken,
+    required this.user,
+  });
 }

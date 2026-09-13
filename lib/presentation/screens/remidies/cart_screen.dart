@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vastuarunsharma/core/utils/cloudinary_url.dart';
 import 'package:vastuarunsharma/core/utils/price_format.dart';
 import 'package:vastuarunsharma/data/models/remidies/cart.dart';
 import 'package:vastuarunsharma/data/models/remidies/cart_item.dart';
@@ -560,8 +561,10 @@ class _CartItemCardState extends ConsumerState<_CartItemCard> {
               width: 88,
               height: 88,
               child: CachedNetworkImage(
-                imageUrl: widget.item.product.image ?? '',
+                imageUrl: CloudinaryUrl.thumbUrl(widget.item.product.image) ?? '',
                 fit: BoxFit.cover,
+                memCacheWidth: CloudinaryUrl.memCacheWidth(context, 88),
+                memCacheHeight: CloudinaryUrl.memCacheWidth(context, 88),
                 placeholder: (_, _) =>
                     Container(color: CartScreen._surfaceContainer),
                 errorWidget: (_, _, _) => const Icon(

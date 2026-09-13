@@ -14,14 +14,19 @@ class AuthRepository {
 
   AuthRepository(this._storageService, this._remoteDataSource);
 
+  Future<void> _persistAuthResponse(AuthResponseBlock response) async {
+    await _storageService.saveToken(response.token);
+    final refreshToken = response.refreshToken;
+    if (refreshToken != null && refreshToken.trim().isNotEmpty) {
+      await _storageService.saveRefreshToken(refreshToken);
+    }
+    await _storageService.saveUser(response.user);
+  }
+
   //  Login
   Future<UserModel> login(String email, String password) async {
     final response = await _remoteDataSource.login(email, password);
-
-    // Persist
-    await _storageService.saveToken(response.token);
-    await _storageService.saveUser(response.user);
-
+    await _persistAuthResponse(response);
     return response.user;
   }
 
@@ -38,11 +43,7 @@ class AuthRepository {
       name,
       mobileNumber,
     );
-
-    // Persist
-    await _storageService.saveToken(response.token);
-    await _storageService.saveUser(response.user);
-
+    await _persistAuthResponse(response);
     return response.user;
   }
 
@@ -55,8 +56,36 @@ class AuthRepository {
     await _storageService.clearAuth();
   }
 
+  /// Exchanges the stored refresh token for a new access (+ refresh) token.
+  /// Returns true on success. Clears auth and returns false on failure.
+  Future<bool> refreshSession() async {
+    final refreshToken = _storageService.getRefreshToken();
+    if (refreshToken == null || refreshToken.trim().isEmpty) {
+      await _storageService.clearAuth();
+      return false;
+    }
+
+    try {
+      final response = await _remoteDataSource.refresh(refreshToken);
+      await _persistAuthResponse(response);
+      return true;
+    } catch (_) {
+      await _storageService.clearAuth();
+      return false;
+    }
+  }
+
   Future<UserModel?> fetchCurrentUser() async {
-    final token = _storageService.getToken();
+    var token = _storageService.getToken();
+
+    // Access token missing but refresh available — renew first.
+    if ((token == null || token.trim().isEmpty) &&
+        _storageService.hasRefreshToken) {
+      final refreshed = await refreshSession();
+      if (!refreshed) return null;
+      token = _storageService.getToken();
+    }
+
     if (token == null || token.trim().isEmpty) {
       return null;
     }
@@ -66,8 +95,23 @@ class AuthRepository {
       await _storageService.saveUser(user);
       return user;
     } on AuthException {
-      await _storageService.clearAuth();
-      return null;
+      final refreshed = await refreshSession();
+      if (!refreshed) return null;
+
+      final newToken = _storageService.getToken();
+      if (newToken == null || newToken.trim().isEmpty) {
+        await _storageService.clearAuth();
+        return null;
+      }
+
+      try {
+        final user = await _remoteDataSource.getCurrentUser(newToken);
+        await _storageService.saveUser(user);
+        return user;
+      } on AuthException {
+        await _storageService.clearAuth();
+        return null;
+      }
     }
   }
 
@@ -90,7 +134,7 @@ class AuthRepository {
   }
 
   Future<bool> checkAuthStatus() async {
-    if (!_storageService.hasToken) {
+    if (!_storageService.hasSession) {
       return false;
     }
 
@@ -98,7 +142,7 @@ class AuthRepository {
     return user != null;
   }
 
-  bool get hasToken => _storageService.hasToken;
+  bool get hasToken => _storageService.hasSession;
 
   UserModel? getCurrentUser() {
     return _storageService.getUser() as UserModel?;

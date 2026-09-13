@@ -27,7 +27,7 @@ class DioClient {
     );
 
     final dio = Dio(options);
-    dio.interceptors.add(ApiInterceptor(storage));
+    dio.interceptors.add(ApiInterceptor(storage, dio));
     if (kDebugMode) {
       dio.interceptors.add(PrettyPrinterInterceptor());
     }

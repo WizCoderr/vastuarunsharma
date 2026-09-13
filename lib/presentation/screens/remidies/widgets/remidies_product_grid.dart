@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vastuarunsharma/core/utils/cloudinary_url.dart';
 import 'package:vastuarunsharma/data/models/remidies/product.dart';
 import 'package:vastuarunsharma/domain/providers/remidies/cart_providers.dart';
 import 'package:vastuarunsharma/domain/providers/remidies/remidies_providers.dart';
@@ -128,10 +129,12 @@ class RemidiesProductCard extends ConsumerWidget {
                     topRight: Radius.circular(12),
                   ),
                   child: CachedNetworkImage(
-                    imageUrl: product.image ?? '',
+                    imageUrl: CloudinaryUrl.thumbUrl(product.image) ?? '',
                     fit: BoxFit.cover,
                     height: 150,
                     width: double.infinity,
+                    memCacheWidth: CloudinaryUrl.memCacheWidth(context, 200),
+                    memCacheHeight: CloudinaryUrl.memCacheWidth(context, 150),
                     placeholder: (context, url) => Container(
                       color: Colors.grey[200],
                       height: 150,

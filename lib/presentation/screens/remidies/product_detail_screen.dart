@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vastuarunsharma/core/utils/cloudinary_url.dart';
 import 'package:vastuarunsharma/domain/providers/remidies/cart_providers.dart';
 import 'package:vastuarunsharma/domain/providers/remidies/remidies_providers.dart';
 import 'package:vastuarunsharma/presentation/screens/remidies/cart_screen.dart';
@@ -336,8 +337,9 @@ class _HeroImageCard extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 4 / 5,
           child: CachedNetworkImage(
-            imageUrl: imageUrl,
+            imageUrl: CloudinaryUrl.detailUrl(imageUrl) ?? '',
             fit: BoxFit.cover,
+            memCacheWidth: CloudinaryUrl.memCacheWidth(context, 400),
             placeholder: (_, _) => Container(color: const Color(0xFFF4F4EF)),
             errorWidget: (_, _, _) => Container(
               color: const Color(0xFFF4F4EF),
@@ -373,8 +375,9 @@ class _ThumbnailGallery extends StatelessWidget {
               aspectRatio: 4 / 3,
               child: primary.isNotEmpty
                   ? CachedNetworkImage(
-                      imageUrl: primary,
+                      imageUrl: CloudinaryUrl.thumbUrl(primary) ?? '',
                       fit: BoxFit.cover,
+                      memCacheWidth: CloudinaryUrl.memCacheWidth(context, 200),
                       placeholder: (_, _) =>
                           Container(color: const Color(0xFFF4F4EF)),
                       errorWidget: (_, _, _) =>
@@ -392,8 +395,9 @@ class _ThumbnailGallery extends StatelessWidget {
                 ? ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: CachedNetworkImage(
-                      imageUrl: secondary,
+                      imageUrl: CloudinaryUrl.thumbUrl(secondary) ?? '',
                       fit: BoxFit.cover,
+                      memCacheWidth: CloudinaryUrl.memCacheWidth(context, 200),
                       placeholder: (_, _) =>
                           Container(color: const Color(0xFFF4F4EF)),
                       errorWidget: (_, _, _) =>

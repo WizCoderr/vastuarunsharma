@@ -1,4 +1,6 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:vastuarunsharma/core/utils/cloudinary_url.dart';
 import '../../../domain/entities/course.dart';
 
 class CourseCard extends StatelessWidget {
@@ -45,12 +47,16 @@ class CourseCard extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: course.thumbnail.isNotEmpty
-                  ? Image.network(
-                      course.thumbnail,
+                  ? CachedNetworkImage(
+                      imageUrl:
+                          CloudinaryUrl.thumbUrl(course.thumbnail) ??
+                          course.thumbnail,
                       fit: BoxFit.cover,
                       width: double.infinity,
                       height: 150,
-                      errorBuilder: (context, error, stackTrace) => const Center(
+                      memCacheWidth: CloudinaryUrl.memCacheWidth(context, 400),
+                      memCacheHeight: CloudinaryUrl.memCacheWidth(context, 150),
+                      errorWidget: (context, url, error) => const Center(
                         child: Icon(Icons.image, size: 50, color: Colors.grey),
                       ),
                     )

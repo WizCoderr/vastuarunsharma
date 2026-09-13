@@ -75,7 +75,8 @@ class RemidiesRepository {
 
       developer.log(
         'GET products status=${response.statusCode} '
-        'categoryId=$categoryId body=${response.data}',
+        'categoryId=$categoryId '
+        'count=${response.data is Map ? (response.data['data'] is List ? (response.data['data'] as List).length : response.data['total']) : '?'}',
         name: 'RemidiesRepo',
       );
       if (response.statusCode == 200) {
