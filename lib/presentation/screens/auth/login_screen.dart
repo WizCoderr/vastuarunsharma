@@ -28,9 +28,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _login() {
     if (_formKey.currentState!.validate()) {
-      ref
-          .read(authStateProvider.notifier)
-          .login(_emailController.text, _passwordController.text);
+      ref.read(authStateProvider.notifier).login(
+        _emailController.text.trim().toLowerCase(),
+        _passwordController.text,
+      );
     }
   }
 

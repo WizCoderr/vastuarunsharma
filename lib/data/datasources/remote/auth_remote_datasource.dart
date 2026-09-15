@@ -350,11 +350,34 @@ class AuthRemoteDataSource {
   Exception _handleError(DioException e) {
     if (e.response != null && e.response!.data != null) {
       final data = e.response!.data;
-      if (data is Map && data.containsKey('message')) {
-        return Exception(data['message']);
+      if (data is Map) {
+        final error = data['error'];
+        if (error is String && error.trim().isNotEmpty) {
+          return Exception(error);
+        }
+        if (data.containsKey('message')) {
+          return Exception(data['message']);
+        }
       }
     }
-    return Exception(e.message ?? 'Network Error');
+
+    final message = e.message ?? '';
+    final isDnsOrConnection =
+        e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.sendTimeout ||
+        message.toLowerCase().contains('failed host lookup') ||
+        message.toLowerCase().contains('socketexception') ||
+        message.toLowerCase().contains('network is unreachable');
+
+    if (isDnsOrConnection) {
+      return Exception(
+        'Cannot reach server. Check your internet connection and try again.',
+      );
+    }
+
+    return Exception(message.isNotEmpty ? message : 'Network Error');
   }
 }
 

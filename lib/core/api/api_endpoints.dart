@@ -1,7 +1,17 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiEndpoints {
-  static String get baseUrl => dotenv.env['BASE_URL']!;
+  static const String defaultBaseUrl = 'https://api.vastuarunsharma.com';
+
+  /// Production API base. Falls back when `.env` is missing `BASE_URL`.
+  static String get baseUrl {
+    final fromEnv = dotenv.env['BASE_URL']?.trim();
+    if (fromEnv != null && fromEnv.isNotEmpty) {
+      return fromEnv.replaceAll(RegExp(r'/+$'), '');
+    }
+    return defaultBaseUrl;
+  }
+
   // Auth
   static const String login = '/auth/login';
   static const String register = '/auth/register';
