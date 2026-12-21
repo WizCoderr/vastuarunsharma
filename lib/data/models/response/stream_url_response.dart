@@ -13,6 +13,8 @@ class StreamUrlResponse {
       StreamUrlResponse(
         lectureId: json['lectureId'] as String? ?? '',
         url: json['url'] as String? ?? '',
-        cdnProvider: json['cdnProvider'] as String?,
+        // The backend sends `provider`; `cdnProvider` kept for older payloads.
+        cdnProvider:
+            json['cdnProvider'] as String? ?? json['provider'] as String?,
       );
 }

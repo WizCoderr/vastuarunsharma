@@ -8,12 +8,15 @@ import '../../../core/constants/route_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/course.dart';
 import '../../../domain/entities/live_class.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/live_class_provider.dart';
+import '../../providers/stream_url_provider.dart';
 import '../../providers/video_player_provider.dart';
 import '../../providers/progress_provider.dart';
 import '../../../data/models/request/progress_update_request.dart';
 import '../../../domain/entities/recording.dart';
+import 'lecture_playback_resolver.dart';
 import 'live_session_redirect_screen.dart';
 
 class VideoPlayerScreen extends ConsumerStatefulWidget {
@@ -42,6 +45,12 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   List<Recording> _courseRecordings = [];
   WebViewController? _webViewController;
 
+  // Set when the server refuses the stream (not enrolled, access expired, payment
+  // overdue, course ended). Access is per course, so this replaces the whole screen.
+  String? _accessDeniedMessage;
+  // Set when the stream URL could not be fetched; shown in the player area with Retry.
+  String? _streamErrorMessage;
+
   // Store reference to avoid using ref in dispose()
   late final VideoPlayerNotifier _videoPlayerNotifier;
 
@@ -59,15 +68,54 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     super.dispose();
   }
 
-  Future<void> _loadLecture(Lecture lecture) async {
+  /// Loads [lecture] into the player. Course lectures get their URL from the server's
+  /// stream-url endpoint (which checks access every time); recordings play their own
+  /// URL directly.
+  Future<void> _loadLecture(Lecture lecture, {bool isRecording = false}) async {
     setState(() {
       _currentLecture = lecture;
       _isLoadingContent = true;
       _availableLiveClass = null;
       _webViewController = null;
+      _accessDeniedMessage = null;
+      _streamErrorMessage = null;
     });
 
-    final videoUrl = lecture.videoUrl;
+    var videoUrl = lecture.videoUrl;
+    if (!isRecording) {
+      final playback = await resolveLecturePlayback(
+        lecture: lecture,
+        isLoggedIn: ref.read(authStateProvider).value != null,
+        fetchStreamUrl: (lectureId) async {
+          final dataSource = await ref.read(
+            lectureRemoteDataSourceProvider.future,
+          );
+          return dataSource.getStreamUrl(lectureId);
+        },
+      );
+      // The student may have picked another lecture while this one was loading.
+      if (!mounted || _currentLecture?.id != lecture.id) return;
+
+      switch (playback) {
+        case LectureAccessDenied(:final message):
+          _videoPlayerNotifier.stop();
+          setState(() {
+            _accessDeniedMessage = message;
+            _isLoadingContent = false;
+          });
+          return;
+        case LectureStreamFailed(:final message):
+          _videoPlayerNotifier.stop();
+          setState(() {
+            _streamErrorMessage = message;
+            _isLoadingContent = false;
+          });
+          return;
+        case PlayLectureUrl(:final url):
+          videoUrl = url;
+      }
+    }
+
     final provider = lecture.videoProvider.toLowerCase();
 
     if (videoUrl.isEmpty) {
@@ -150,7 +198,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           'YouTube', // Recordings are usually YouTube links in this app
     );
 
-    _loadLecture(lecture);
+    _loadLecture(lecture, isRecording: true);
   }
 
   void _playLecture(Course course, int sectionIndex, int lectureIndex) {
@@ -331,7 +379,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         ),
       ),
       body: courseAsync.when(
-        data: (course) => _buildContent(course),
+        data: (course) => _accessDeniedMessage != null
+            ? _buildAccessDenied(_accessDeniedMessage!)
+            : _buildContent(course),
         loading: () =>
             const Center(child: CircularProgressIndicator(color: Colors.white)),
         error: (error, stack) => _buildError(error),
@@ -395,6 +445,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
               ? const Center(
                   child: CircularProgressIndicator(color: AppColors.primary),
                 )
+              : _streamErrorMessage != null
+              ? _buildStreamError(_streamErrorMessage!)
               : _availableLiveClass != null
               ? LiveSessionRedirectScreen(liveClass: _availableLiveClass!)
               : (playerState?.errorMessage != null)
@@ -922,6 +974,104 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       });
       return;
     }
+  }
+
+  /// Full-screen state when the server refuses the stream. Overdue payment and an
+  /// ended course reuse their existing screens; anything else (access expired, not
+  /// enrolled) shows the server's reason with a way back to the course page.
+  Widget _buildAccessDenied(String message) {
+    final lower = message.toLowerCase();
+    if (lower.contains('payment overdue') ||
+        lower.contains('this course has expired')) {
+      return _buildError(message);
+    }
+
+    final accessExpired = lower.contains('your access');
+    return Container(
+      color: Colors.black,
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                accessExpired ? Icons.lock_clock : Icons.lock_outline,
+                size: 64,
+                color: Colors.amber,
+              ),
+              const SizedBox(height: 24),
+              Text(
+                accessExpired ? 'Access Expired' : 'Video Locked',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+              const SizedBox(height: 32),
+              ElevatedButton(
+                onPressed: () => context.go(
+                  RouteConstants.courseDetailsPath(widget.courseId),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.amber.shade700,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 12,
+                  ),
+                ),
+                child: const Text('View Course'),
+              ),
+              TextButton(
+                onPressed: () => context.go(RouteConstants.myCourses),
+                child: const Text(
+                  'Back to My Courses',
+                  style: TextStyle(color: Colors.white60),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Player-area state when the stream URL could not be fetched.
+  Widget _buildStreamError(String message) {
+    return Container(
+      color: Colors.black,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_off, size: 36, color: Colors.white54),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white),
+            ),
+            TextButton(
+              onPressed: _currentLecture == null
+                  ? null
+                  : () => _loadLecture(_currentLecture!),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildError(Object error) {
