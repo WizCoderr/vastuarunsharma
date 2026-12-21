@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -10,6 +12,7 @@ import '../../data/models/user_model.dart';
 import '../../domain/entities/user.dart';
 import '../../core/api/api_endpoints.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/auth/session_events.dart';
 
 // Providers
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -66,12 +69,24 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
   final AuthRepository _repository;
   final NotificationService _notificationService;
 
+  StreamSubscription<String>? _sessionEndedSub;
+
   AuthNotifier(this._repository, this._notificationService)
     : super(_restoreSession(_repository)) {
     if (state.asData?.value != null) {
       _notificationService.syncToken();
     }
+    // Server ended the session (e.g. approved on another phone): back to login.
+    _sessionEndedSub = SessionEvents.ended.listen((_) {
+      if (mounted) state = const AsyncValue.data(null);
+    });
     _bootstrapSession();
+  }
+
+  @override
+  void dispose() {
+    _sessionEndedSub?.cancel();
+    super.dispose();
   }
 
   static AsyncValue<User?> _restoreSession(AuthRepository repository) {
