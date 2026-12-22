@@ -9,7 +9,25 @@ class AppException implements Exception {
 }
 
 class AuthException extends AppException {
-  AuthException(super.message);
+  AuthException(super.message, {super.code});
+}
+
+/// Login refused because the account is already active on another phone;
+/// an approval request was sent to the admin.
+class DeviceApprovalRequiredException extends AuthException {
+  DeviceApprovalRequiredException(super.message)
+    : super(code: 'DEVICE_APPROVAL_REQUIRED');
+
+  @override
+  String toString() => message;
+}
+
+/// The server ended this session (e.g. the account was approved on another phone).
+class SessionEndedException extends AuthException {
+  SessionEndedException(super.message, {super.code});
+
+  @override
+  String toString() => message;
 }
 
 class NetworkException extends AppException {

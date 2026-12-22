@@ -1,6 +1,8 @@
 import '../datasources/remote/auth_remote_datasource.dart';
 import '../local/storage_service.dart';
 import '../../core/errors/exceptions.dart';
+import '../../core/auth/device_identity.dart';
+import '../../core/auth/session_events.dart';
 import '../models/request/forgot_password_request.dart';
 import '../models/request/reset_password_request.dart';
 import '../models/request/verify_reset_otp_request.dart';
@@ -25,7 +27,11 @@ class AuthRepository {
 
   //  Login
   Future<UserModel> login(String email, String password) async {
-    final response = await _remoteDataSource.login(email, password);
+    final response = await _remoteDataSource.login(
+      email,
+      password,
+      appDeviceInfo(_storageService),
+    );
     await _persistAuthResponse(response);
     return response.user;
   }
@@ -42,6 +48,7 @@ class AuthRepository {
       password,
       name,
       mobileNumber,
+      appDeviceInfo(_storageService),
     );
     await _persistAuthResponse(response);
     return response.user;
@@ -69,6 +76,10 @@ class AuthRepository {
       final response = await _remoteDataSource.refresh(refreshToken);
       await _persistAuthResponse(response);
       return true;
+    } on SessionEndedException catch (e) {
+      await _storageService.clearAuth();
+      SessionEvents.end(e.message);
+      return false;
     } catch (_) {
       await _storageService.clearAuth();
       return false;

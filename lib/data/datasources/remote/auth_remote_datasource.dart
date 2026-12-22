@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/api/api_endpoints.dart';
+import '../../../core/auth/session_events.dart';
 import '../../../core/errors/auth_action_exception.dart';
 import '../../../core/errors/exceptions.dart';
 import '../../models/request/forgot_password_request.dart';
@@ -16,11 +17,15 @@ class AuthRemoteDataSource {
 
   AuthRemoteDataSource(this._dio);
 
-  Future<AuthResponseBlock> login(String email, String password) async {
+  Future<AuthResponseBlock> login(
+    String email,
+    String password,
+    Map<String, dynamic> device,
+  ) async {
     try {
       final response = await _dio.post(
         '${ApiEndpoints.baseUrl}${ApiEndpoints.login}',
-        data: {'email': email, 'password': password},
+        data: {'email': email, 'password': password, 'device': device},
       );
 
       return _parseAuthResponse(response.data);
@@ -34,6 +39,7 @@ class AuthRemoteDataSource {
     String password,
     String name,
     String mobileNumber,
+    Map<String, dynamic> device,
   ) async {
     try {
       final response = await _dio.post(
@@ -44,6 +50,7 @@ class AuthRemoteDataSource {
           'name': name,
           'phoneNumber': mobileNumber,
           'role': 'student', // Default role for app users
+          'device': device,
         },
       );
 
@@ -69,16 +76,31 @@ class AuthRemoteDataSource {
       );
 
       if (response.statusCode == 401) {
-        throw AuthException('Unauthorized');
+        throw _unauthorized(response.data);
       }
 
       return _parseAuthResponse(response.data);
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        throw AuthException('Unauthorized');
+        throw _unauthorized(e.response?.data);
       }
       throw _handleError(e);
     }
+  }
+
+  /// A 401 whose code says the server ended the session becomes a
+  /// [SessionEndedException] carrying the server's message for the user.
+  AuthException _unauthorized(dynamic body) {
+    if (body is Map && SessionEvents.isSessionEndedCode(body['code'])) {
+      final message = body['error'];
+      return SessionEndedException(
+        message is String && message.isNotEmpty
+            ? message
+            : 'Your session has expired. Please log in again.',
+        code: body['code'] as String?,
+      );
+    }
+    return AuthException('Unauthorized');
   }
 
   Future<UserModel> getCurrentUser(String token) async {
@@ -206,9 +228,12 @@ class AuthRemoteDataSource {
           true; // Default to true if not present, adjust based on actual API
 
       if (!success) {
-        throw Exception(
-          data['message'] ?? data['error'] ?? 'Authentication failed: $data',
-        );
+        final message =
+            data['message'] ?? data['error'] ?? 'Authentication failed: $data';
+        if (data['code'] == 'DEVICE_APPROVAL_REQUIRED') {
+          throw DeviceApprovalRequiredException(message.toString());
+        }
+        throw Exception(message);
       }
 
       final responseData = data['data'] ?? data;

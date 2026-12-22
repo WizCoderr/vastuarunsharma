@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../../data/local/storage_service.dart';
+import '../auth/session_events.dart';
 import '../errors/exceptions.dart';
 import 'api_endpoints.dart';
 
@@ -107,6 +108,17 @@ class ApiInterceptor extends Interceptor {
         debugPrint('ApiInterceptor: token refresh failed: $e');
       }
       await storage.clearAuth();
+      // Server ended the session (e.g. account approved on another phone):
+      // tell the app so it returns to the login screen with the reason.
+      final body = e is DioException ? e.response?.data : null;
+      if (body is Map && SessionEvents.isSessionEndedCode(body['code'])) {
+        final message = body['error'];
+        SessionEvents.end(
+          message is String && message.isNotEmpty
+              ? message
+              : 'Your session has expired. Please log in again.',
+        );
+      }
       return false;
     }
   }

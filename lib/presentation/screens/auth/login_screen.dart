@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/route_constants.dart';
+import '../../../core/auth/session_events.dart';
+import '../../../core/errors/exceptions.dart';
 import '../../providers/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -18,6 +20,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController(text: '');
   final _formKey = GlobalKey<FormState>();
   bool _isPasswordVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Explain why the user landed here (e.g. logged out because another phone was approved).
+    final notice = SessionEvents.takeNotice();
+    if (notice != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(notice), duration: const Duration(seconds: 6)),
+        );
+      });
+    }
+  }
+
+  void _showApprovalPending(String message) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.hourglass_top_rounded),
+        title: const Text('Waiting for admin approval'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -45,6 +79,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         } else {
           context.go(RouteConstants.dashboard);
         }
+      } else if (next.hasError &&
+          next.error is DeviceApprovalRequiredException) {
+        _showApprovalPending(
+          (next.error as DeviceApprovalRequiredException).message,
+        );
       } else if (next.hasError) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

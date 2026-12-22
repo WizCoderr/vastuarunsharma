@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/errors/exceptions.dart';
@@ -10,6 +11,8 @@ class StorageService {
   static const String _refreshTokenKey = 'auth_refresh_token';
   static const String _userKey = 'user_data';
   static const String _onboardingKey = 'has_seen_onboarding';
+  // Not cleared on logout: the backend ties this install to the student's app slot.
+  static const String _deviceIdKey = 'device_id';
 
   final SharedPreferences _prefs;
 
@@ -88,6 +91,20 @@ class StorageService {
 
   Future<void> deleteUser() async {
     await _prefs.remove(_userKey);
+  }
+
+  // Device identity
+  String getOrCreateDeviceId() {
+    final existing = _prefs.getString(_deviceIdKey);
+    if (existing != null && existing.length >= 16) return existing;
+
+    final random = Random.secure();
+    final id = List<String>.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    _prefs.setString(_deviceIdKey, id);
+    return id;
   }
 
   // Onboarding/Landing
